@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace Ecommit\CrudBundle\Form\Filter;
 
-use Doctrine\DBAL\Query\Expression\CompositeExpression;
-use Doctrine\ORM\Query\Expr\Orx;
 use Ecommit\CrudBundle\Crud\SearchFormBuilder;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -78,7 +76,7 @@ class BooleanFilter extends AbstractFilter
                 $conditions[] = \sprintf('%s IS NOT NULL AND %s != :%s', $options['search_alias'], $options['search_alias'], $parameterFalseName);
                 $queryBuilder->setParameter($parameterFalseName, $options['value_false']);
             }
-            $queryBuilder->andWhere($this->createOr($queryBuilder, $conditions));
+            $this->andWhereOr($queryBuilder, $conditions);
         } elseif (static::VALUE_FALSE === $value) {
             if (null === $options['value_false']) {
                 $queryBuilder->andWhere(\sprintf('%s IS NULL', $options['search_alias']));
@@ -91,7 +89,7 @@ class BooleanFilter extends AbstractFilter
             if ($options['null_is_false']) {
                 $conditions[] = \sprintf('%s IS NULL', $options['search_alias']);
             }
-            $queryBuilder->andWhere($this->createOr($queryBuilder, $conditions));
+            $this->andWhereOr($queryBuilder, $conditions);
         }
     }
 
@@ -103,14 +101,16 @@ class BooleanFilter extends AbstractFilter
     /**
      * @param non-empty-list<string> $conditions
      */
-    private function createOr(\Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $queryBuilder, array $conditions): Orx|CompositeExpression
+    private function andWhereOr(\Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $queryBuilder, array $conditions): void
     {
         if ($queryBuilder instanceof \Doctrine\ORM\QueryBuilder) {
-            return $queryBuilder->expr()->orX(...$conditions);
+            $queryBuilder->andWhere($queryBuilder->expr()->orX(...$conditions));
+
+            return;
         }
 
         // DBAL QueryBuilder (orX method has been removed in DBAL 4)
-        return $queryBuilder->expr()->or(...$conditions);
+        $queryBuilder->andWhere($queryBuilder->expr()->or(...$conditions));
     }
 
     public function configureOptions(OptionsResolver $resolver): void
